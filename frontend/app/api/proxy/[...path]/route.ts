@@ -85,7 +85,18 @@ async function forwardRequest(
       body: bodyBuffer && bodyBuffer.byteLength > 0 ? bodyBuffer : undefined,
     });
 
-  let backendResp = await doFetch(headers);
+  let backendResp: Response;
+  try {
+    backendResp = await doFetch(headers);
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error: "Could not reach backend API server.",
+        detail: err instanceof Error ? err.message : "Backend unreachable",
+      },
+      { status: 502 },
+    );
+  }
   let refreshedTokens: { access: string; refresh?: string } | null = null;
 
   if (backendResp.status === 401 && cookieRefresh) {

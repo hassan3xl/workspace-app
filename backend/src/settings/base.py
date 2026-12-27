@@ -6,7 +6,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 import os
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(dotenv_path=BASE_DIR.parent / ".env")
 
 from decouple import config
 from datetime import timedelta

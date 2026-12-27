@@ -181,7 +181,9 @@ export default function TelegramSignInButton({
     }
 
     if (!botId) {
-      toast.error("Telegram bot is not configured yet.");
+      toast.error(
+        "Telegram bot ID could not be loaded. Restart/update the backend or set NEXT_PUBLIC_TELEGRAM_BOT_ID.",
+      );
       setShowManual(true);
       return;
     }
