@@ -4,7 +4,13 @@ import React, { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Send, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
+import {
+  Loader2,
+  Send,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+} from "lucide-react";
 import { toast } from "sonner";
 import { authApi } from "@/lib/api/auth.api";
 import { accountApi } from "@/lib/api/account.api";
@@ -66,10 +72,10 @@ export default function TelegramSignInButton({
   const rawId = useId();
 
   const [botId, setBotId] = useState<string>(
-    (process.env.NEXT_PUBLIC_TELEGRAM_BOT_ID || "").trim()
+    (process.env.NEXT_PUBLIC_TELEGRAM_BOT_ID || "").trim(),
   );
   const [botUsername, setBotUsername] = useState<string>(
-    (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || "").replace(/^@/, "")
+    (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || "").replace(/^@/, ""),
   );
   const [scriptLoaded, setScriptLoaded] = useState(false);
   const [configLoaded, setConfigLoaded] = useState(false);
@@ -160,7 +166,7 @@ export default function TelegramSignInButton({
         }
       }
     },
-    [onAuthSuccess, onLinkingChoice]
+    [onAuthSuccess, onLinkingChoice],
   );
 
   const handleTelegramPopupLogin = () => {
@@ -175,15 +181,13 @@ export default function TelegramSignInButton({
 
     if (!scriptLoaded || !window.Telegram?.Login?.auth) {
       toast.error(
-        "Telegram Sign-In is still loading. Please try again in a moment."
+        "Telegram Sign-In is still loading. Please try again in a moment.",
       );
       return;
     }
 
     if (!botId) {
-      toast.error(
-        "Telegram bot ID could not be loaded. Restart/update the backend or set NEXT_PUBLIC_TELEGRAM_BOT_ID.",
-      );
+      toast.error("Telegram bot ID could not be loaded");
       setShowManual(true);
       return;
     }
@@ -192,7 +196,7 @@ export default function TelegramSignInButton({
 
     try {
       window.Telegram.Login.auth(
-        { bot_id: botId, request_access: true },
+        { bot_id: botId, request_access: "write" },
         async (tgUser) => {
           if (!tgUser) {
             setLoading(false);
@@ -239,7 +243,7 @@ export default function TelegramSignInButton({
           } finally {
             setLoading(false);
           }
-        }
+        },
       );
     } catch {
       toast.error("Failed to open Telegram login popup.");
@@ -349,120 +353,6 @@ export default function TelegramSignInButton({
       </Button>
 
       {/* Manual Telegram ID + Bot Code Option */}
-      <div className="rounded-lg border border-border/70 bg-muted/20">
-        <button
-          type="button"
-          onClick={() => setShowManual(!showManual)}
-          className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <span className="flex items-center gap-2">
-            <Send className="w-3.5 h-3.5 text-[#229ED9]" />
-            {mode === "link"
-              ? "Or link manually with Telegram ID & Bot Code"
-              : "Or sign in manually with Telegram ID & Bot Code"}
-          </span>
-          {showManual ? (
-            <ChevronUp className="w-3.5 h-3.5" />
-          ) : (
-            <ChevronDown className="w-3.5 h-3.5" />
-          )}
-        </button>
-
-        {showManual && (
-          <div className="px-3 pb-3 pt-1 space-y-3 border-t border-border/50">
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              {botUsername ? (
-                <>
-                  Start{" "}
-                  <a
-                    href={`https://t.me/${botUsername}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sky-600 dark:text-sky-400 underline inline-flex items-center gap-0.5 font-medium"
-                  >
-                    @{botUsername} <ExternalLink className="w-2.5 h-2.5" />
-                  </a>{" "}
-                  on Telegram first (send <code>/id</code> to get your ID), then enter your numeric Telegram ID to receive a 6-digit code.
-                </>
-              ) : (
-                "Start the app's Telegram bot first (send /id to get your ID), then enter your numeric Telegram ID to receive a 6-digit verification code."
-              )}
-            </p>
-
-            {!otpSent ? (
-              <form onSubmit={handleRequestBotOtp} className="flex gap-2">
-                <div className="flex-1">
-                  <Label htmlFor={`tg-id-${rawId}`} className="sr-only">
-                    Telegram ID
-                  </Label>
-                  <Input
-                    id={`tg-id-${rawId}`}
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="Numeric Telegram ID (e.g. 123456789)"
-                    value={telegramIdInput}
-                    onChange={(e) => setTelegramIdInput(e.target.value)}
-                    disabled={otpLoading || disabled}
-                    className="h-9 text-xs bg-background"
-                  />
-                </div>
-                <Button
-                  type="submit"
-                  size="sm"
-                  variant="secondary"
-                  disabled={otpLoading || disabled}
-                  className="h-9 text-xs shrink-0"
-                >
-                  {otpLoading ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    "Send Code"
-                  )}
-                </Button>
-              </form>
-            ) : (
-              <form onSubmit={handleVerifyBotOtp} className="space-y-2">
-                <div className="flex gap-2">
-                  <Input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="6-digit code"
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value)}
-                    disabled={otpLoading || disabled}
-                    className="h-9 text-xs bg-background tracking-widest flex-1"
-                  />
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={otpLoading || disabled}
-                    className="h-9 text-xs shrink-0"
-                  >
-                    {otpLoading ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : mode === "link" ? (
-                      "Verify & Link"
-                    ) : (
-                      "Verify & Sign In"
-                    )}
-                  </Button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOtpSent(false);
-                    setOtpCode("");
-                  }}
-                  className="text-[11px] text-muted-foreground hover:text-foreground underline"
-                >
-                  Change Telegram ID or resend
-                </button>
-              </form>
-            )}
-          </div>
-        )}
-      </div>
     </div>
   );
 }
