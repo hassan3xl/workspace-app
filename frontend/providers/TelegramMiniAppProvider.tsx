@@ -1,16 +1,14 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { authApi } from "@/lib/api/auth.api";
-import { TelegramProfilePreview } from "@/lib/types/user.types";
 import { persistAuthSession } from "@/lib/utils/session";
-import TelegramLinkOrCreateModal, {
-  AuthResponse,
-} from "@/components/auth/TelegramLinkOrCreateModal";
+import { getTelegramWebAppInitData } from "@/lib/utils/telegram";
+import { TelegramAuthApiResponse } from "@/components/auth/TelegramSignInButton";
 
 export function TelegramMiniAppProvider({
   children,
@@ -23,16 +21,12 @@ export function TelegramMiniAppProvider({
   const queryClient = useQueryClient();
   const attemptedInitAuthRef = useRef(false);
 
-  const [linkingChoice, setLinkingChoice] = useState<{
-    telegram_token: string;
-    telegram_profile: TelegramProfilePreview;
-  } | null>(null);
-
-  // Initialize Telegram WebApp viewport & native BackButton
+  // Initialize Telegram WebApp viewport & expansion
   useEffect(() => {
     if (typeof window === "undefined") return;
     const tg = window.Telegram?.WebApp;
-    if (!tg || !tg.initData) return;
+    const initData = getTelegramWebAppInitData();
+    if (!tg || !initData) return;
 
     try {
       tg.ready();
@@ -61,7 +55,7 @@ export function TelegramMiniAppProvider({
   useEffect(() => {
     if (typeof window === "undefined") return;
     const tg = window.Telegram?.WebApp;
-    if (!tg || !tg.initData || !tg.BackButton) return;
+    if (!tg || !getTelegramWebAppInitData() || !tg.BackButton) return;
 
     const onBack = () => {
       router.back();
@@ -79,67 +73,40 @@ export function TelegramMiniAppProvider({
     };
   }, [pathname, router]);
 
-  // Auto-authenticate Mini App user via verified Telegram WebApp initData
+  // Auto-authenticate Mini App user directly with their Telegram info (initData)
   useEffect(() => {
     if (typeof window === "undefined" || loading || user) return;
     if (attemptedInitAuthRef.current) return;
 
-    const tg = window.Telegram?.WebApp;
-    const initData = tg?.initData;
+    const initData = getTelegramWebAppInitData();
     if (!initData) return;
 
     attemptedInitAuthRef.current = true;
 
     authApi
-      .telegramLogin({ init_data: initData })
-      .then(async (res: AuthResponse) => {
-        if (res?.requires_linking_choice && res?.telegram_token && res?.telegram_profile) {
-          setLinkingChoice({
-            telegram_token: res.telegram_token,
-            telegram_profile: res.telegram_profile,
-          });
-          return;
-        }
+      .telegramLogin({ init_data: initData, create_if_missing: true })
+      .then(async (res: TelegramAuthApiResponse) => {
         if (res?.access && res?.user) {
           await persistAuthSession(res.user, res.access, res.refresh ?? null);
           await queryClient.invalidateQueries({ queryKey: ["profile"] });
           await queryClient.invalidateQueries({ queryKey: ["account"] });
           await queryClient.invalidateQueries({ queryKey: ["workspaces"] });
           refreshUser();
-          router.refresh();
           toast.success("Signed in via Telegram!");
+
+          if (pathname?.startsWith("/auth/")) {
+            window.location.href = "/profile";
+          } else {
+            router.refresh();
+          }
         }
       })
-      .catch(() => {
-        // Allow manual sign-in fallback if initData verification fails
+      .catch((err) => {
+        console.error("[TelegramMiniApp] Auto-auth failed:", err);
       });
-  }, [loading, user, queryClient, refreshUser, router]);
+  }, [loading, user, pathname, queryClient, refreshUser, router]);
 
-  return (
-    <>
-      {children}
-      <TelegramLinkOrCreateModal
-        open={!!linkingChoice}
-        onOpenChange={(open) => {
-          if (!open) setLinkingChoice(null);
-        }}
-        telegramToken={linkingChoice?.telegram_token ?? null}
-        telegramProfile={linkingChoice?.telegram_profile ?? null}
-        onAuthenticated={async (res) => {
-          if (res?.access && res?.user) {
-            await persistAuthSession(res.user, res.access, res.refresh ?? null);
-            setLinkingChoice(null);
-            await queryClient.invalidateQueries({ queryKey: ["profile"] });
-            await queryClient.invalidateQueries({ queryKey: ["account"] });
-            await queryClient.invalidateQueries({ queryKey: ["workspaces"] });
-            refreshUser();
-            router.refresh();
-            toast.success("Signed in with Telegram!");
-          }
-        }}
-      />
-    </>
-  );
+  return <>{children}</>;
 }
 
 export default TelegramMiniAppProvider;
