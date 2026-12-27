@@ -1,15 +1,10 @@
 # serializers.py
 from rest_framework import serializers
 from apps.users.models import User, Profile
+from api.serializers.user_serializers import AccountUserSerializer
 from django.utils import timezone
 import uuid
 
-
-class AccountUserSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = User
-        fields = ['id', 'email', ]
-    
 
 class AccountProfileSerializer(serializers.ModelSerializer):
     user = AccountUserSerializer(read_only=True)

@@ -41,17 +41,17 @@ export default function WorkspaceLayout({
         isActive={showTransition}
         onComplete={handleTransitionComplete}
       />
-      <div className="bg-background text-foreground min-h-screen">
+      <div className="bg-background text-foreground min-h-dvh pb-[env(safe-area-inset-bottom)]">
         <WorkspaceNavbar workspace={workspace} />
 
         <div className="flex pt-12">
-          <div className="left-0 top-12 h-[calc(100vh-4rem)]">
+          <div className="left-0 top-12 h-[calc(100dvh-3rem)]">
             <WorkspaceSidebar workspace={workspace} />
           </div>
 
           {/* Main content area */}
-          <div className="flex-1 sm:ml-2 md:ml-24 transition-all">
-            <main className="px-4 py-4 sm:px-6 lg:px-8 min-h-[calc(100vh-4rem)]">
+          <div className="flex-1 min-w-0 sm:ml-2 md:ml-24 transition-all">
+            <main className="px-4 py-4 sm:px-6 lg:px-8 min-h-[calc(100dvh-3rem)]">
               <div className="max-w-7xl animate-in fade-in duration-300 space-y-6 py-2 mx-auto">
                 {children}
               </div>

@@ -63,12 +63,12 @@ class WorkspaceDashboardView(APIView):
         # 4. Get Recent Activity
         activity_queryset = ActivityLog.objects.filter(
             workspace=workspace
-        ).select_related('actor').order_by('-created_at')[:10]
+        ).select_related('actor__profile').order_by('-created_at')[:10]
 
         # 5. Get Recent Members (For the "Team" widget)
         members_queryset = WorkspaceMember.objects.filter(
             workspace=workspace
-        ).select_related('user').order_by('-joined_at')[:5]
+        ).select_related('user__profile').order_by('-joined_at')[:5]
 
         # 6. Serialize Everything
         data = {

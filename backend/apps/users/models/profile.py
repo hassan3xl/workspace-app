@@ -34,5 +34,5 @@ class Profile(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.user.email}'s Profile"
+        return f"{self.user}'s Profile"
 

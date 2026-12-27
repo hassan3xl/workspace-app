@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { apiService, getBackendErrorMessage } from "@/lib/services/apiService";
-import { handleLogin } from "@/lib/actions/auth.actions";
+import { persistAuthSession } from "@/lib/utils/session";
 import { toast } from "sonner";
 
 interface GoogleSignInButtonProps {
@@ -11,6 +11,7 @@ interface GoogleSignInButtonProps {
   setIsLoading: (loading: boolean) => void;
   text?: string;
   onSuccess?: (response: any) => void;
+  onAccessToken?: (accessToken: string) => Promise<void> | void;
   disabled?: boolean;
 }
 
@@ -25,6 +26,7 @@ export default function GoogleSignInButton({
   setIsLoading,
   text = "Continue with Google",
   onSuccess,
+  onAccessToken,
   disabled,
 }: GoogleSignInButtonProps) {
   const [scriptLoaded, setScriptLoaded] = useState(false);
@@ -78,6 +80,14 @@ export default function GoogleSignInButton({
         scope: "email profile openid",
         callback: async (tokenResponse: any) => {
           if (tokenResponse && tokenResponse.access_token) {
+            if (onAccessToken) {
+              try {
+                await onAccessToken(tokenResponse.access_token);
+              } finally {
+                setIsLoading(false);
+              }
+              return;
+            }
             try {
               const response = await apiService.postWithoutToken(
                 "/auth/google/",
@@ -92,25 +102,11 @@ export default function GoogleSignInButton({
                   return;
                 }
 
-                try {
-                  await handleLogin(
-                    response.user,
-                    response.access,
-                    response.user?.roles ?? null,
-                  );
-                } catch (actionErr) {
-                  console.warn("Server action handleLogin failed, falling back to client-side cookie assignment:", actionErr);
-                }
-
-                if (typeof window !== "undefined") {
-                  const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-                  const cookieOptions = `path=/; max-age=${60 * 60 * 24 * 7}; sameSite=lax${isLocal ? "" : "; secure"}`;
-                  document.cookie = `session_access_token=${encodeURIComponent(response.access)}; ${cookieOptions}`;
-                  document.cookie = `session_user=${encodeURIComponent(JSON.stringify(response.user))}; ${cookieOptions}`;
-                  if (response.user?.roles) {
-                    document.cookie = `session_roles=${encodeURIComponent(JSON.stringify(response.user.roles))}; ${cookieOptions}`;
-                  }
-                }
+                await persistAuthSession(
+                  response.user,
+                  response.access,
+                  response.refresh ?? null,
+                );
 
                 toast.success("Google login successful!");
 

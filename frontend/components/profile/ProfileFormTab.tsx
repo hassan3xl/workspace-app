@@ -206,8 +206,12 @@ export const ProfileFormTab: React.FC<ProfileFormTabProps> = ({ profile }) => {
               disabled
               label="Account Email"
               leftIcon={<Mail className="w-4 h-4" />}
-              value={profile?.user?.email || ""}
-              helperText="Your account email address cannot be modified."
+              value={profile?.user?.email || "Not linked yet (Telegram-only account)"}
+              helperText={
+                profile?.user?.email
+                  ? "Your account email address cannot be modified."
+                  : "Link an email or Google account in the Security tab."
+              }
             />
 
             <div className="flex justify-end pt-3 border-t border-border/50">

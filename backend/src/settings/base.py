@@ -89,7 +89,7 @@ ROOT_URLCONF = "src.urls"
 SITE_ID = 1
 
 CORS_ALLOW_CREDENTIALS = True
-CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_ALL_ORIGINS = False
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -116,14 +116,12 @@ REST_FRAMEWORK = {
 
 
 SIMPLE_JWT = {
-    # 'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
-    'ACCESS_TOKEN_LIFETIME': timedelta(days=30),
+    'ACCESS_TOKEN_LIFETIME': timedelta(hours=12),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
-    'ROTATE_REFRESH_TOKENS': True, # Important: Issue new refresh token on use
-    'BLACKLIST_AFTER_ROTATION': True, # Important: Old refresh token becomes invalid
+    'ROTATE_REFRESH_TOKENS': True, # Issue new refresh token on use
+    'BLACKLIST_AFTER_ROTATION': False,
     'AUTH_HEADER_TYPES': ('Bearer',),
-    "UPDATE_LAST_LOGIN": True,                       
-
+    "UPDATE_LAST_LOGIN": True,
 }
 
 REST_USE_JWT = True
@@ -133,7 +131,7 @@ REST_AUTH = {
     'JWT_AUTH_REFRESH_COOKIE': None,  # <--- Must be explicitly None
     'JWT_AUTH_HTTPONLY': False,       # Optional, but good to be explicit
     "REGISTER_SERIALIZER": "api.serializers.auth_serializers.CustomRegisterSerializer",
-    "USER_DETAILS_SERIALIZER": "api.serializers.user_serializers.UserSerializer",
+    "USER_DETAILS_SERIALIZER": "api.serializers.user_serializers.SelfUserSerializer",
 }
 
 TEMPLATES = [
@@ -224,6 +222,20 @@ SOCIALACCOUNT_EMAIL_REQUIRED = True
 SOCIALACCOUNT_EMAIL_VERIFICATION = "none"
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
+
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+TELEGRAM_BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "")
+TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
+FRONTEND_URL = os.getenv("FRONTEND_URL", "https://workspace.mercanest.tech").rstrip("/")
+GOOGLE_CALLBACK_URL = os.getenv("GOOGLE_CALLBACK_URL", FRONTEND_URL)
+MERCANEST_NOTIFICATION_API_KEY = (
+    os.getenv("MERCANEST_NOTIFICATION_API_KEY")
+    or os.getenv("QSTACK_NOTIFICATION_API_KEY")
+)
+QSTACK_NOTIFICATION_SERVER_URL = os.getenv(
+    "QSTACK_NOTIFICATION_SERVER_URL",
+    "https://notification.mercanest.com.ng/api/v1/notifications/notify",
+)
 
 SOCIALACCOUNT_PROVIDERS = {
     'google': {

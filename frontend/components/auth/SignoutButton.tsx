@@ -2,17 +2,17 @@
 
 import React from "react";
 import { LogOut } from "lucide-react";
-import { resetAuthCookies } from "@/lib/actions/auth.actions";
+import { clearAuthSession } from "@/lib/utils/session";
 import { cn } from "@/lib/utils";
 
-interface SignoutButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {}
+type SignoutButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement>;
 
 const SignoutButton: React.FC<SignoutButtonProps> = ({ className, ...props }) => {
   const handleSignOut = async (e: React.MouseEvent<HTMLButtonElement>) => {
     if (props.onClick) {
       props.onClick(e);
     }
-    await resetAuthCookies();
+    await clearAuthSession();
     window.location.href = "/auth/signin";
   };
 

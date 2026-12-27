@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   User as UserIcon,
   Mail,
+  Send,
   Building2,
   Inbox,
   Sparkles,
@@ -118,13 +119,29 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                     @{profile.username}
                   </span>
                 )}
-                {profile?.user?.email && (
+                {profile?.user?.email ? (
                   <span className="flex items-center gap-1 min-w-0">
                     <Mail className="w-3 h-3 shrink-0" />
                     <span className="truncate max-w-[180px] sm:max-w-none">
                       {profile.user.email}
                     </span>
                   </span>
+                ) : (
+                  <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                    <Mail className="w-3 h-3 shrink-0" />
+                    No email linked
+                  </span>
+                )}
+                {profile?.user?.telegram_id && (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] gap-1 border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                  >
+                    <Send className="w-2.5 h-2.5" />
+                    {profile.user.telegram_username
+                      ? `@${profile.user.telegram_username}`
+                      : `TG #${profile.user.telegram_id}`}
+                  </Badge>
                 )}
               </div>
             </div>

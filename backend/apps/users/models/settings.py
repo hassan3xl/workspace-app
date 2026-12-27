@@ -27,4 +27,4 @@ class UserSettings(models.Model):
         db_table = "user_settings"
 
     def __str__(self):
-        return f"{self.user.email}'s Settings"
+        return f"{self.user}'s Settings"

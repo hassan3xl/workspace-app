@@ -26,7 +26,7 @@ export function Sidebar() {
         {/* Sidebar Panel */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 mt-13 z-50 h-[94vh] flex flex-col bg-background/95 backdrop-blur border-r border-border transition-all duration-300 ease-in-out shadow-2xl md:shadow-none",
+            "fixed inset-y-0 left-0 mt-12 z-50 h-[calc(100dvh-3rem)] flex flex-col bg-background/95 backdrop-blur border-r border-border transition-all duration-300 ease-in-out shadow-2xl md:shadow-none",
             // Width Logic: Mobile (Full) vs Desktop (Slim)
             isOpen ? "w-[280px] translate-x-0" : "w-[280px] -translate-x-full",
             "md:translate-x-0 md:w-[72px]"

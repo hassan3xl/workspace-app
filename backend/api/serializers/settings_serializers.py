@@ -11,7 +11,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'email', 'username', 'avatar']
+        fields = ['id', 'email', 'telegram_id', 'telegram_username', 'username', 'avatar']
     
     def get_avatar(self, obj):
         if hasattr(obj, 'profile') and obj.profile.avatar:
@@ -21,5 +21,5 @@ class UserSerializer(serializers.ModelSerializer):
 class AccountUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'email', ]
+        fields = ['id', 'email', 'telegram_id', 'telegram_username']
     

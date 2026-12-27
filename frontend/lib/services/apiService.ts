@@ -1,45 +1,33 @@
 import { toast } from "sonner";
-import {
-  getAccessToken,
-  getRefreshToken,
-  refreshToken,
-} from "../actions/auth.actions";
 import { extractApiError } from "../utils/api-error";
+import { getFallbackAccessToken } from "../utils/session";
 
 export const getBackendErrorMessage = extractApiError;
 
-// development
 export const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+
+function resolveApiUrl(url: string): string {
+  const normalized = url.startsWith("/") ? url : `/${url}`;
+  if (typeof window !== "undefined") {
+    // Route browser requests through same-origin Next.js BFF proxy:
+    // eliminates Server Action token round-trips and cross-origin CORS preflights.
+    return `/api/proxy${normalized}`;
+  }
+  return `${BASE_URL}${normalized}`;
+}
+
 async function fetchWithCatch(
   url: string,
   options: RequestInit = {},
-  isRetry: boolean = false
-): Promise<any> {
+): Promise<unknown> {
   try {
-    const response = await fetch(`${BASE_URL}${url}`, options);
+    const response = await fetch(resolveApiUrl(url), options);
 
-    // 401 Handling
-    if (response.status === 401 && !isRetry) {
-      // A. Call the server action and get the STRING back
-      const newToken = await refreshToken();
-
-      // B. If we got a token, retry immediately
-      if (newToken) {
-        const newHeaders = new Headers(options.headers);
-        newHeaders.set("Authorization", `Bearer ${newToken}`);
-
-        return fetchWithCatch(url, { ...options, headers: newHeaders }, true);
-      }
-
-      // If newToken is null, we let it fall through to the error throw below
-    }
-
-    // --- Standard Response Handling ---
     if (response.status === 204) {
       return { detail: "No Content" };
     }
 
-    let data: any = null;
+    let data: unknown = null;
     const contentType = response.headers.get("content-type");
 
     if (contentType && contentType.includes("application/json")) {
@@ -54,44 +42,43 @@ async function fetchWithCatch(
     }
 
     return data;
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const errObj = error as { status?: number };
     const message = extractApiError(error);
-    // Only toast if it's not a 401 that we failed to retry (avoids spamming "Unauthorized")
-    if (error?.status !== 401) {
+    if (errObj?.status !== 401) {
       toast.error(message);
     }
     throw error;
   }
 }
 
-// Helper to construct headers and body dynamically
-async function createRequestOptions(method: string, data?: any) {
-  const token = await getAccessToken();
-
-  const headers: HeadersInit = {
+function buildAuthHeaders(includeAuth: boolean): Record<string, string> {
+  const headers: Record<string, string> = {
     Accept: "application/json",
   };
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+  if (includeAuth) {
+    const fallbackToken = getFallbackAccessToken();
+    if (fallbackToken) {
+      headers.Authorization = `Bearer ${fallbackToken}`;
+    }
   }
+  return headers;
+}
 
+function createRequestOptions(method: string, data?: unknown): RequestInit {
+  const headers = buildAuthHeaders(true);
   let body: BodyInit | undefined;
 
-  // Check if data is FormData (for images/files)
   if (data instanceof FormData) {
-    // DO NOT set Content-Type header for FormData.
-    // The browser automatically sets it to "multipart/form-data" with the correct boundary.
     body = data;
-  } else if (data) {
-    // For standard objects, use JSON
+  } else if (data !== undefined) {
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(data);
   }
 
   return {
     method,
-    credentials: "include" as RequestCredentials,
+    credentials: "include",
     headers,
     body,
   };
@@ -99,21 +86,29 @@ async function createRequestOptions(method: string, data?: any) {
 
 export const apiService = {
   get: async function (url: string): Promise<any> {
-    const token = await getAccessToken();
+    const headers = buildAuthHeaders(true);
+    headers["Content-Type"] = "application/json";
     return fetchWithCatch(url, {
       method: "GET",
       credentials: "include",
+      headers,
+    });
+  },
+
+  getWithoutToken: async function (url: string): Promise<any> {
+    return fetchWithCatch(url, {
+      method: "GET",
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
-        Authorization: `Bearer ${token}`,
       },
     });
   },
 
-  postWithoutToken: async function (url: string, data: any): Promise<any> {
+  postWithoutToken: async function (url: string, data: unknown): Promise<any> {
     return fetchWithCatch(url, {
       method: "POST",
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
@@ -122,32 +117,23 @@ export const apiService = {
     });
   },
 
-  // Now handles both JSON and FormData automatically
-  post: async function (url: string, data?: any): Promise<any> {
-    const options = await createRequestOptions("POST", data);
-    return fetchWithCatch(url, options);
+  post: async function (url: string, data?: unknown): Promise<any> {
+    return fetchWithCatch(url, createRequestOptions("POST", data));
   },
 
-  // Now handles both JSON and FormData automatically
-  put: async function (url: string, data: any): Promise<any> {
-    const options = await createRequestOptions("PUT", data);
-    return fetchWithCatch(url, options);
+  put: async function (url: string, data: unknown): Promise<any> {
+    return fetchWithCatch(url, createRequestOptions("PUT", data));
   },
 
-  // Now handles both JSON and FormData automatically
-  patch: async function (url: string, data: any): Promise<any> {
-    const options = await createRequestOptions("PATCH", data);
-    return fetchWithCatch(url, options);
+  patch: async function (url: string, data: unknown): Promise<any> {
+    return fetchWithCatch(url, createRequestOptions("PATCH", data));
   },
 
   delete: async function (url: string): Promise<any> {
-    const token = await getAccessToken();
     return fetchWithCatch(url, {
       method: "DELETE",
-      headers: {
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      credentials: "include",
+      headers: buildAuthHeaders(true),
     });
   },
 };

@@ -5,6 +5,8 @@ import {
   User,
   Mail,
   Phone,
+  Send,
+  Link2,
   Inbox,
   ArrowRight,
   Check,
@@ -74,6 +76,34 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-300 w-full min-w-0">
+      {/* Missing Email / Link Account Banner */}
+      {!profile?.user?.email && (
+        <Card className="border-sky-500/40 bg-sky-500/10">
+          <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-sky-500/20 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5 sm:mt-0">
+                <Link2 className="w-5 h-5" />
+              </div>
+              <div className="space-y-0.5">
+                <h4 className="font-bold text-sm text-foreground">
+                  Link Email or Google to Prevent Duplicate Accounts
+                </h4>
+                <p className="text-xs text-muted-foreground">
+                  You&apos;re currently signed in with Telegram only. Link an email &amp; password or Google account so you can sign in with any method without creating a second account.
+                </p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => setActiveTab("security")}
+              className="bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs gap-1.5 shrink-0 self-end sm:self-auto shadow-xs"
+            >
+              Link Account <ArrowRight className="w-3.5 h-3.5" />
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Missing Name Emphasis Banner */}
       {!profile?.first_name && !profile?.last_name && (
         <Card className="border-amber-500/40 bg-amber-500/10">
@@ -121,7 +151,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
               "No bio added yet. Click edit to tell others about yourself."}
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 text-sm">
             <div className="flex items-center gap-2.5 p-2 sm:p-2.5 rounded-lg bg-accent/30 border border-border/40 min-w-0">
               <Mail className="w-4 h-4 text-muted-foreground shrink-0" />
               <div className="min-w-0 flex-1">
@@ -129,7 +159,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                   Email
                 </p>
                 <p className="font-medium text-xs sm:text-sm truncate">
-                  {profile?.user?.email || "Not specified"}
+                  {profile?.user?.email || "Not linked"}
                 </p>
               </div>
             </div>
@@ -142,6 +172,22 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                 </p>
                 <p className="font-medium text-xs sm:text-sm truncate">
                   {profile?.phone_number || "Not provided"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 p-2 sm:p-2.5 rounded-lg bg-accent/30 border border-border/40 min-w-0">
+              <Send className="w-4 h-4 text-sky-500 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] sm:text-xs text-muted-foreground font-medium">
+                  Telegram
+                </p>
+                <p className="font-medium text-xs sm:text-sm truncate">
+                  {profile?.user?.telegram_id
+                    ? profile.user.telegram_username
+                      ? `@${profile.user.telegram_username} (${profile.user.telegram_id})`
+                      : `ID: ${profile.user.telegram_id}`
+                    : "Not linked"}
                 </p>
               </div>
             </div>

@@ -1,8 +1,10 @@
 # serializers.py
 from rest_framework import serializers
+from allauth.socialaccount.models import SocialAccount
 from apps.users.models.user import User
 from django.utils import timezone
 import uuid
+
 
 class UserSerializer(serializers.ModelSerializer):
     avatar = serializers.SerializerMethodField()
@@ -13,8 +15,19 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'email', 'username', 'first_name', 'last_name', 'full_name', 'avatar']
-    
+        fields = [
+            'id',
+            'email',
+            'telegram_id',
+            'telegram_username',
+            'username',
+            'first_name',
+            'last_name',
+            'full_name',
+            'avatar',
+        ]
+        read_only_fields = ['id', 'telegram_id', 'telegram_username']
+
     def get_avatar(self, obj):
         if hasattr(obj, 'profile') and obj.profile.avatar:
             return obj.profile.avatar.url
@@ -28,8 +41,42 @@ class UserSerializer(serializers.ModelSerializer):
             return name if name else None
         return None
 
-class AccountUserSerializer(serializers.ModelSerializer):   
+
+class SelfUserSerializer(UserSerializer):
+    """Extended serializer for the currently authenticated user (avoids N+1 on member lists)."""
+    has_password = serializers.SerializerMethodField()
+    google_connected = serializers.SerializerMethodField()
+
+    class Meta(UserSerializer.Meta):
+        fields = UserSerializer.Meta.fields + ['has_password', 'google_connected']
+        read_only_fields = UserSerializer.Meta.read_only_fields + ['has_password', 'google_connected']
+
+    def get_has_password(self, obj):
+        return obj.has_usable_password()
+
+    def get_google_connected(self, obj):
+        return SocialAccount.objects.filter(user=obj, provider='google').exists()
+
+
+class AccountUserSerializer(serializers.ModelSerializer):
+    has_password = serializers.SerializerMethodField()
+    google_connected = serializers.SerializerMethodField()
+
     class Meta:
         model = User
-        fields = ['id', 'email', ]
+        fields = [
+            'id',
+            'email',
+            'telegram_id',
+            'telegram_username',
+            'has_password',
+            'google_connected',
+        ]
+        read_only_fields = ['id', 'email', 'telegram_id', 'telegram_username', 'has_password', 'google_connected']
+
+    def get_has_password(self, obj):
+        return obj.has_usable_password()
+
+    def get_google_connected(self, obj):
+        return SocialAccount.objects.filter(user=obj, provider='google').exists()
     

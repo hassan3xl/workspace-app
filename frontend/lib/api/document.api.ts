@@ -1,5 +1,5 @@
-import { apiService, BASE_URL } from "../services/apiService";
-import { getAccessToken } from "../actions/auth.actions";
+import { apiService } from "../services/apiService";
+import { getFallbackAccessToken } from "../utils/session";
 
 export const documentApi = {
   getDocuments: async (workspaceId: string) => {
@@ -25,18 +25,25 @@ export const documentApi = {
   },
 
   /**
-   * Download a document by triggering a browser download.
-   * Uses fetch with auth token to get the blob, then creates a download link.
+   * Download a document by triggering a browser download via the BFF proxy.
    */
-  downloadDocument: async (workspaceId: string, documentId: string, fileName: string) => {
-    const token = await getAccessToken();
+  downloadDocument: async (
+    workspaceId: string,
+    documentId: string,
+    fileName: string
+  ) => {
+    const headers: Record<string, string> = {};
+    const fallbackToken = getFallbackAccessToken();
+    if (fallbackToken) {
+      headers.Authorization = `Bearer ${fallbackToken}`;
+    }
+
     const response = await fetch(
-      `${BASE_URL}/workspaces/${workspaceId}/documents/${documentId}/download/`,
+      `/api/proxy/workspaces/${workspaceId}/documents/${documentId}/download/`,
       {
         method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        credentials: "include",
+        headers,
       }
     );
 

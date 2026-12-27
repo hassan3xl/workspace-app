@@ -1,118 +1,87 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { io, Socket } from "socket.io-client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Bell, Sparkles, AlertCircle, Info } from "lucide-react";
+import { Bell } from "lucide-react";
 
 const NOTIFICATION_SERVER_URL =
   process.env.NEXT_PUBLIC_NOTIFICATION_SERVER_URL ||
-  "https://notification.qstack.com.ng";
+  "https://notification.mercanest.com.ng";
 
 export const SocketNotificationProvider: React.FC<{
   children: React.ReactNode;
 }> = ({ children }) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const socketRef = useRef<any>(null);
+  const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
     if (!user) return;
 
-    let socket: any = null;
+    const socket = io(NOTIFICATION_SERVER_URL, {
+      transports: ["websocket", "polling"],
+    });
+    socketRef.current = socket;
 
-    const connectSocket = (ioInstance: any) => {
-      if (socketRef.current) return;
+    const userEmail = (user.user?.email || "").trim().toLowerCase();
+    const userName = (user.username || "").trim().toLowerCase();
+    const userTgKey = user.user?.telegram_id
+      ? `tg:${user.user.telegram_id}`
+      : "";
 
-      try {
-        socket = ioInstance(NOTIFICATION_SERVER_URL, {
-          transports: ["websocket", "polling"],
-        });
+    socket.on("connect", () => {
+      socket.emit("subscribe", { channel: "default" });
+    });
 
-        socketRef.current = socket;
+    socket.on(
+      "notification",
+      (data: {
+        title?: string;
+        body?: string;
+        message?: string;
+        payload?: { recipient?: string };
+      }) => {
+      const payload = data?.payload || {};
+      const payloadRecipient = String(payload.recipient || "")
+        .trim()
+        .toLowerCase();
 
-        socket.on("connect", () => {
-          console.log("[QStack Socket] Connected to notification server:", socket.id);
-          socket.emit("subscribe", { channel: "default" });
-        });
+      const matchesUser =
+        !payloadRecipient ||
+        payloadRecipient === "all" ||
+        (userEmail && payloadRecipient === userEmail) ||
+        (userName && payloadRecipient === userName) ||
+        (userTgKey && payloadRecipient === userTgKey);
 
-        socket.on("notification", (data: any) => {
-          const payload = data.payload || {};
-          const payloadRecipient = (payload.recipient || "").trim().toLowerCase();
-          const userEmail = (user.user?.email || (user as any).email || user.username || "")
-            .trim()
-            .toLowerCase();
-
-          // Recipient check: only trigger toast & invalidate if targeted to user or all
-          if (
-            userEmail &&
-            payloadRecipient &&
-            payloadRecipient !== userEmail &&
-            payloadRecipient !== "all"
-          ) {
-            return;
-          }
-
-          console.log("[QStack Socket] Real-time notification received:", data);
-
-          // 1. Toast Notification
-          toast(data.title || "New Notification", {
-            description: data.body || data.message || "",
-            duration: 6000,
-            icon: <Bell className="w-4 h-4 text-primary" />,
-          });
-
-          // 2. Invalidate React Query notifications cache for instant UI sync
-          queryClient.invalidateQueries({ queryKey: ["notifications"] });
-
-          // 3. Dispatch custom DOM event
-          const customEvent = new CustomEvent("qstack:notification", {
-            detail: data,
-            bubbles: true,
-          });
-          document.dispatchEvent(customEvent);
-        });
-
-        socket.on("disconnect", () => {
-          console.log("[QStack Socket] Disconnected from notification server.");
-          socketRef.current = null;
-        });
-      } catch (err) {
-        console.error("[QStack Socket] Failed to initialize socket connection:", err);
+      if (!matchesUser) {
+        return;
       }
-    };
 
-    // Load Socket.IO client dynamically if window.io is undefined
-    if (typeof (window as any).io !== "undefined") {
-      connectSocket((window as any).io);
-    } else {
-      const existingScript = document.getElementById("qstack-socket-io-script");
-      if (!existingScript) {
-        const script = document.createElement("script");
-        script.id = "qstack-socket-io-script";
-        script.src = "https://cdn.socket.io/4.7.5/socket.io.min.js";
-        script.async = true;
-        script.onload = () => {
-          if ((window as any).io) {
-            connectSocket((window as any).io);
-          }
-        };
-        document.head.appendChild(script);
-      } else {
-        existingScript.addEventListener("load", () => {
-          if ((window as any).io) {
-            connectSocket((window as any).io);
-          }
-        });
-      }
-    }
+      toast(data.title || "New Notification", {
+        description: data.body || data.message || "",
+        duration: 6000,
+        icon: <Bell className="w-4 h-4 text-primary" />,
+      });
+
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+
+      const customEvent = new CustomEvent("qstack:notification", {
+        detail: data,
+        bubbles: true,
+      });
+      document.dispatchEvent(customEvent);
+    });
+
+    socket.on("disconnect", () => {
+      socketRef.current = null;
+    });
 
     return () => {
-      if (socketRef.current) {
-        socketRef.current.disconnect();
-        socketRef.current = null;
-      }
+      socket.disconnect();
+      socketRef.current = null;
     };
   }, [user, queryClient]);
 

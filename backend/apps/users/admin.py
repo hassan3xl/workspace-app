@@ -9,13 +9,13 @@ from .models import (
 
 class UserAdmin(BaseUserAdmin):
     model = User
-    list_display = ("email", "is_staff", "is_active", "created_at")
+    list_display = ("email", "telegram_id", "telegram_username", "is_staff", "is_active", "created_at")
     list_filter = ("is_staff", "is_active")
-    search_fields = ("email",)
+    search_fields = ("email", "telegram_id", "telegram_username")
     ordering = ("-created_at",)
 
     fieldsets = (
-        (None, {"fields": ("email", "password")}),
+        (None, {"fields": ("email", "telegram_id", "telegram_username", "password")}),
         ("Permissions", {"fields": ("is_staff", "is_active", "is_superuser", "groups", "user_permissions")}),
         ("Important dates", {"fields": ("last_login", "created_at",)}),
     )
@@ -24,7 +24,7 @@ class UserAdmin(BaseUserAdmin):
             None,
             {
                 "classes": ("wide",),
-                "fields": ("email", "password1", "password2", "is_staff", "is_active"),
+                "fields": ("email", "telegram_id", "telegram_username", "password1", "password2", "is_staff", "is_active"),
             },
         ),
     )

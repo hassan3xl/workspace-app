@@ -8,11 +8,11 @@ interface MainLayoutProps {
 
 export default function MainLayout({ children }: MainLayoutProps) {
   return (
-    <div className="bg-background text-foreground min-h-screen">
+    <div className="bg-background text-foreground min-h-dvh pb-[env(safe-area-inset-bottom)]">
       <Navbar />
 
       <div className="flex pt-12">
-        <div className="left-0 top-12 h-[calc(100vh-4rem)]">
+        <div className="left-0 top-12 h-[calc(100dvh-3rem)]">
           <Sidebar />
         </div>
 

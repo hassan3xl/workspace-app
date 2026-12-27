@@ -117,13 +117,15 @@ class WorkspaceInvitationSerializer(serializers.ModelSerializer):
 
 
 class CreateWorkspaceInvitationSerializer(serializers.ModelSerializer):
-    email = serializers.EmailField(write_only=True)  # Accept email as input
+    email = serializers.EmailField(write_only=True, required=False, allow_blank=True)
+    identifier = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
     class Meta:
         model = WorkspaceInvitation
         fields = [
             'id',
-            'email',         # Input field
+            'email',
+            'identifier',
             'role',
             'expires_at',
             'created_at'
@@ -131,39 +133,52 @@ class CreateWorkspaceInvitationSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at']
 
     def validate(self, attrs):
-        email = attrs.get('email')
+        raw_identifier = (attrs.get('identifier') or attrs.get('email') or '').strip()
         workspace = self.context['workspace']
-        
-        # 1. Check if user exists
-        try:
-            invited_user = User.objects.get(email=email)
-        except User.DoesNotExist:
-            raise serializers.ValidationError({"email": "User with this email does not exist."})
 
-        # 2. Check if you are inviting yourself
+        if not raw_identifier:
+            raise serializers.ValidationError({
+                "identifier": "Please enter an email, @username, or Telegram ID."
+            })
+
+        invited_user = None
+        if "@" in raw_identifier and not raw_identifier.startswith("@"):
+            invited_user = User.objects.filter(email__iexact=raw_identifier).first()
+        elif raw_identifier.lower().startswith("tg:"):
+            tg_part = raw_identifier[3:].strip()
+            if tg_part.isdigit():
+                invited_user = User.objects.filter(telegram_id=int(tg_part)).first()
+        elif raw_identifier.isdigit():
+            invited_user = User.objects.filter(telegram_id=int(raw_identifier)).first()
+        else:
+            clean_handle = raw_identifier.lstrip("@")
+            invited_user = (
+                User.objects.filter(profile__username__iexact=clean_handle).first()
+                or User.objects.filter(telegram_username__iexact=clean_handle).first()
+            )
+
+        if not invited_user:
+            raise serializers.ValidationError({
+                "email": "No user found matching that email, username, or Telegram ID."
+            })
+
         if self.context['request'].user == invited_user:
             raise serializers.ValidationError({"email": "You cannot invite yourself."})
 
-        # 3. Check if user is ALREADY a member
         if WorkspaceMember.objects.filter(workspace=workspace, user=invited_user).exists():
             raise serializers.ValidationError({"email": "User is already a member of this workspace."})
 
-        # 4. Check if invite ALREADY exists
-        # Since rejection deletes the invite, simply checking .exists() handles the "re-invite" logic.
         if WorkspaceInvitation.objects.filter(workspace=workspace, invited_user=invited_user).exists():
             raise serializers.ValidationError({"email": "This user already has a pending invitation."})
 
-        # Store the resolved user object in attrs to use in create()
         attrs['invited_user'] = invited_user
         return attrs
 
     def create(self, validated_data):
-        # Remove fields that aren't directly on the model or were helper fields
-        email = validated_data.pop('email')
+        validated_data.pop('email', None)
+        validated_data.pop('identifier', None)
         invited_user = validated_data.pop('invited_user')
-        
-        # LOGIC FOR DEADLINE:
-        # If admin didn't provide a date, system assigns 7 days automatically
+
         if not validated_data.get('expires_at'):
             validated_data['expires_at'] = timezone.now() + timedelta(days=7)
 
@@ -175,8 +190,6 @@ class CreateWorkspaceInvitationSerializer(serializers.ModelSerializer):
             target_obj=self.context['workspace'],
         )
 
-        # Create the instance
-        # Note: 'workspace' and 'invited_by' are passed via serializer.save() in the view
         return WorkspaceInvitation.objects.create(
             invited_user=invited_user,
             **validated_data

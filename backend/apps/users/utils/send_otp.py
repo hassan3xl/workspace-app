@@ -1,5 +1,6 @@
 # utils.py
 from django.core.mail import send_mail
+from django.utils import timezone
 from ..models import OTPRequest
 
 def send_otp_email(email):
@@ -8,7 +9,12 @@ def send_otp_email(email):
     # Save to DB (Update existing or create new)
     OTPRequest.objects.update_or_create(
         email=email,
-        defaults={'otp_code': otp, 'is_verified': False}
+        defaults={
+            'otp_code': otp,
+            'is_verified': False,
+            'attempts': 0,
+            'created_at': timezone.now(),
+        }
     )
     
     # Send via Resend

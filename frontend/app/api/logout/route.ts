@@ -13,5 +13,10 @@ export async function POST() {
     path: "/",
   });
 
+  response.cookies.set("session_refresh_token", "", {
+    maxAge: 0,
+    path: "/",
+  });
+
   return response;
 }

@@ -66,11 +66,36 @@ export const useUploaadAvatar = () => {
 };
 
 export const useChangePassword = () => {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: any) => accountApi.changePassword(data),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["auth-connections"] });
+      queryClient.invalidateQueries({ queryKey: ["profile"] });
       toast.success("Password changed successfully!");
     },
+  });
+};
+
+export const useSetPassword = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { new_password1: string; new_password2: string }) =>
+      accountApi.setPassword(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["auth-connections"] });
+      queryClient.invalidateQueries({ queryKey: ["profile"] });
+      toast.success("Password set successfully!");
+    },
+  });
+};
+
+export const useGetConnections = () => {
+  return useQuery({
+    queryKey: ["auth-connections"],
+    queryFn: () => accountApi.getConnections(),
+    retry: false,
+    staleTime: 60 * 1000,
   });
 };
 

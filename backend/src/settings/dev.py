@@ -6,8 +6,11 @@ import dj_database_url
 import socket
 
 DEBUG = True
-hostname, _, ips = socket.gethostbyname_ex(socket.gethostname())
-INTERNAL_IPS = [ip[:-1] + "1" for ip in ips] + ["127.0.0.1"]
+try:
+    hostname, _, ips = socket.gethostbyname_ex(socket.gethostname())
+    INTERNAL_IPS = [ip[:-1] + "1" for ip in ips] + ["127.0.0.1"]
+except Exception:
+    INTERNAL_IPS = ["127.0.0.1"]
 
 
 # Load configuration from src.config
@@ -141,4 +144,4 @@ EMAIL_USE_TLS = True
 EMAIL_HOST_USER = 'resend'
 # Try to get from environ, fallback to the one loaded by dotenv in config
 EMAIL_HOST_PASSWORD = os.environ.get('RESEND_API_KEY', RESEND_API_KEY)
-DEFAULT_FROM_EMAIL = 'Quantum Stack Inventory <noreply@mail.qstack.com.ng>'
+DEFAULT_FROM_EMAIL = 'Quantum Stack Inventory <noreply@mail.mercanest.com.ng>'

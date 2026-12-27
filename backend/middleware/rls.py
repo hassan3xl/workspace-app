@@ -37,11 +37,16 @@ def set_postgres_rls_session_vars(
     if not is_postgres_connection(db_alias):
         return False
 
+    conn = connections[db_alias]
+    # Avoid pointless SET LOCAL round-trip when not inside a transaction block
+    if not conn.in_atomic_block:
+        return False
+
     ws_val = str(workspace_id) if workspace_id else NIL_UUID
     usr_val = str(user_id) if user_id else NIL_UUID
 
     try:
-        with connections[db_alias].cursor() as cursor:
+        with conn.cursor() as cursor:
             # Using SET LOCAL ensures setting applies to current transaction
             cursor.execute(
                 "SET LOCAL app.current_workspace_id = %s; SET LOCAL app.current_user_id = %s;",

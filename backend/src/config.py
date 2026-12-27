@@ -35,6 +35,19 @@ CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY")
 CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET")
 
 RESEND_API_KEY = os.getenv("RESEND_API_KEY")
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+TELEGRAM_BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "")
+TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
+FRONTEND_URL = os.getenv("FRONTEND_URL", "https://workspace.mercanest.tech").rstrip("/")
+GOOGLE_CALLBACK_URL = os.getenv("GOOGLE_CALLBACK_URL", FRONTEND_URL)
+MERCANEST_NOTIFICATION_API_KEY = (
+    os.getenv("MERCANEST_NOTIFICATION_API_KEY")
+    or os.getenv("QSTACK_NOTIFICATION_API_KEY")
+)
+QSTACK_NOTIFICATION_SERVER_URL = os.getenv(
+    "QSTACK_NOTIFICATION_SERVER_URL",
+    "https://notification.mercanest.com.ng/api/v1/notifications/notify",
+)
 
 # Load and parse ALLOWED_ORIGINS
 DEBUG = os.getenv("DEBUG")

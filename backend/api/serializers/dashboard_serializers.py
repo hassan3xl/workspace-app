@@ -25,8 +25,8 @@ class DashboardProjectSerializer(serializers.ModelSerializer):
         return int((completed / total) * 100)
 
     def get_collaborators(self, obj):
-        # Return first 3 members for the UI avatars
-        members = obj.members.select_related('user')[:4]
+        # Return first 4 members for the UI avatars
+        members = obj.members.select_related('user__profile')[:4]
         return [{
             "user": {
                 "username": m.user.profile.username, 
@@ -57,7 +57,7 @@ class ActivityLogSerializer(serializers.ModelSerializer):
             if name:
                 return name
             return obj.actor.profile.username
-        return obj.actor.email
+        return obj.actor.email or str(obj.actor)
 
     def get_actor_avatar(self, obj):
         if hasattr(obj.actor, 'profile') and obj.actor.profile.avatar:

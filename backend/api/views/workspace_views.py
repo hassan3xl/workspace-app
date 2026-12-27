@@ -307,7 +307,9 @@ class AcceptWorkspaceInvitationView(APIView):
         invite = get_object_or_404(WorkspaceInvitation, id=invite_id)
 
         # Recipient safety check: match user or email
-        if invite.invited_user and invite.invited_user != user and invite.invited_user.email.lower() != user.email.lower():
+        if invite.invited_user and invite.invited_user != user and (
+            not invite.invited_user.email or not user.email or invite.invited_user.email.lower() != user.email.lower()
+        ):
             return Response(
                 {"error": "This invitation is for a different user."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -352,7 +354,9 @@ class RejectWorkspaceInvitationView(APIView):
         user = request.user
         invite = get_object_or_404(WorkspaceInvitation, id=invite_id)
 
-        if invite.invited_user and invite.invited_user != user and invite.invited_user.email.lower() != user.email.lower():
+        if invite.invited_user and invite.invited_user != user and (
+            not invite.invited_user.email or not user.email or invite.invited_user.email.lower() != user.email.lower()
+        ):
             return Response(
                 {"error": "This invitation is for a different user."},
                 status=status.HTTP_403_FORBIDDEN,

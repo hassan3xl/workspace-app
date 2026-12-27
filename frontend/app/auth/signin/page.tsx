@@ -3,12 +3,16 @@ import { useState } from "react";
 import Link from "next/link";
 import { Key, Mail, Shield, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { handleLogin } from "@/lib/actions/auth.actions";
+import { persistAuthSession } from "@/lib/utils/session";
 import { useForm } from "react-hook-form";
 import { FormInput } from "@/components/input/formInput";
 import { useSignin } from "@/lib/hooks/auth.hook";
 import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
+import TelegramSignInButton from "@/components/auth/TelegramSignInButton";
+import TelegramLinkOrCreateModal from "@/components/auth/TelegramLinkOrCreateModal";
+import { TelegramProfilePreview } from "@/lib/types/user.types";
 import { extractApiError } from "@/lib/utils/api-error";
+import { toast } from "sonner";
 
 type FormValues = {
   email: string;
@@ -19,6 +23,10 @@ export default function LoginPage() {
   const { mutateAsync: signin, isPending: loading } = useSignin();
   const [googleLoading, setGoogleLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [linkingChoice, setLinkingChoice] = useState<{
+    telegram_token: string;
+    telegram_profile: TelegramProfilePreview;
+  } | null>(null);
 
   const {
     register,
@@ -36,7 +44,7 @@ export default function LoginPage() {
       });
 
       if (response.access) {
-        await handleLogin(response.user, response.access, response.refresh);
+        await persistAuthSession(response.user, response.access, response.refresh);
         reset();
         setTimeout(() => {
           window.location.href = "/profile";
@@ -60,12 +68,16 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* Social Auth (Google Button at Top) */}
-          <div className="grid gap-4">
+          {/* Social Auth (Google & Telegram) */}
+          <div className="grid gap-3">
             <GoogleSignInButton
               isLoading={googleLoading}
               setIsLoading={setGoogleLoading}
               text="Continue with Google"
+            />
+            <TelegramSignInButton
+              mode="auth"
+              onLinkingChoice={(payload) => setLinkingChoice(payload)}
             />
 
             {/* Divider */}
@@ -150,6 +162,25 @@ export default function LoginPage() {
           </p>
         </div>
       </div>
+
+      <TelegramLinkOrCreateModal
+        open={!!linkingChoice}
+        onOpenChange={(open) => {
+          if (!open) setLinkingChoice(null);
+        }}
+        telegramToken={linkingChoice?.telegram_token ?? null}
+        telegramProfile={linkingChoice?.telegram_profile ?? null}
+        onAuthenticated={async (res) => {
+          if (res?.access && res?.user) {
+            await persistAuthSession(res.user, res.access, res.refresh ?? null);
+            setLinkingChoice(null);
+            toast.success("Signed in successfully!");
+            setTimeout(() => {
+              window.location.href = "/profile";
+            }, 300);
+          }
+        }}
+      />
 
       {/* Right: Hero/Image Section */}
       <div className="hidden lg:flex lg:w-[45%] bg-muted/20 border-l border-border relative">

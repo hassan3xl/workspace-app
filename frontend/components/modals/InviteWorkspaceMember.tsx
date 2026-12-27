@@ -29,7 +29,7 @@ interface InviteWorkspaceMemberProps {
 }
 
 interface FormData {
-  email: string;
+  identifier: string;
   role: string;
   expires_at?: Date;
 }
@@ -55,7 +55,8 @@ const InviteWorkspaceMember: React.FC<InviteWorkspaceMemberProps> = ({
   const onSubmit = async (data: FormData) => {
     try {
       const formattedData = {
-        ...data,
+        identifier: data.identifier.trim(),
+        role: data.role,
         expires_at: data.expires_at ? data.expires_at.toISOString() : null,
       };
 
@@ -64,7 +65,7 @@ const InviteWorkspaceMember: React.FC<InviteWorkspaceMemberProps> = ({
         workspaceId,
       });
 
-      toast.success(`Invitation sent to ${data.email}`);
+      toast.success(`Invitation sent to ${data.identifier.trim()}`);
       reset();
       onClose();
     } catch (error) {
@@ -78,14 +79,14 @@ const InviteWorkspaceMember: React.FC<InviteWorkspaceMemberProps> = ({
         <DialogTitle>Invite Member</DialogTitle>
 
         <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
-          {/* Email Input */}
+          {/* Email / Username / Telegram ID Input */}
           <FormInput
             register={register}
-            name="email"
-            placeholder="user@example.com"
+            name="identifier"
+            placeholder="user@example.com, @username, or Telegram ID"
             required
-            type="email"
-            label="User Email"
+            type="text"
+            label="Email, Username, or Telegram ID"
           />
 
           {/* Role Selection */}

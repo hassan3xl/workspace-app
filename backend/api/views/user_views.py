@@ -94,6 +94,12 @@ class UserProfileAvatarView(generics.UpdateAPIView):
     def get_object(self):
         return self.request.user.profile
 
+    def update(self, request, *args, **kwargs):
+        response = super().update(request, *args, **kwargs)
+        cache.delete(f"user_profile:{request.user.id}")
+        cache.delete(f"user_account:{request.user.id}")
+        return response
+
 
 class UserAccountSuspendView(generics.UpdateAPIView):
     permission_classes = [permissions.IsAuthenticated]
