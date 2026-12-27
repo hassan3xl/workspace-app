@@ -25,6 +25,7 @@ from apps.users.utils.telegram_auth import (
     TelegramDeliveryError,
     attach_google_to_user,
     create_telegram_pending_token,
+    get_telegram_bot_id,
     get_telegram_bot_token,
     get_telegram_bot_username,
     merge_users,
@@ -191,6 +192,7 @@ class TelegramConfigView(APIView):
         return Response(
             {
                 "enabled": bool(token),
+                "bot_id": get_telegram_bot_id(),
                 "bot_username": get_telegram_bot_username(),
             }
         )

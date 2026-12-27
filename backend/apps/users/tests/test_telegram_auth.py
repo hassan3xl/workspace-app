@@ -566,3 +566,15 @@ def test_invite_telegram_only_user_by_username_and_delete_account():
     del_resp = client.delete("/api/user/account/delete/")
     assert del_resp.status_code == 204
     assert not User.objects.filter(pk=tg_member.pk).exists()
+
+
+@pytest.mark.django_db
+@override_settings(TELEGRAM_BOT_TOKEN="9011412637:TEST-SECRET-TOKEN", TELEGRAM_BOT_USERNAME="ws_test_bot")
+def test_telegram_config_returns_bot_id_without_secret():
+    client = APIClient()
+    resp = client.get("/api/auth/telegram/config/")
+    assert resp.status_code == 200
+    assert resp.data["enabled"] is True
+    assert resp.data["bot_id"] == "9011412637"
+    assert resp.data["bot_username"] == "ws_test_bot"
+    assert "TEST-SECRET-TOKEN" not in str(resp.data)

@@ -12,38 +12,6 @@ import TelegramLinkOrCreateModal, {
   AuthResponse,
 } from "@/components/auth/TelegramLinkOrCreateModal";
 
-interface TelegramWebApp {
-  initData?: string;
-  initDataUnsafe?: {
-    user?: {
-      id: number;
-      first_name?: string;
-      last_name?: string;
-      username?: string;
-    };
-  };
-  viewportStableHeight?: number;
-  colorScheme?: "light" | "dark";
-  BackButton?: {
-    show: () => void;
-    hide: () => void;
-    onClick: (cb: () => void) => void;
-    offClick: (cb: () => void) => void;
-  };
-  ready: () => void;
-  expand: () => void;
-  onEvent?: (eventType: string, callback: () => void) => void;
-  offEvent?: (eventType: string, callback: () => void) => void;
-}
-
-declare global {
-  interface Window {
-    Telegram?: {
-      WebApp?: TelegramWebApp;
-    };
-  }
-}
-
 export function TelegramMiniAppProvider({
   children,
 }: {

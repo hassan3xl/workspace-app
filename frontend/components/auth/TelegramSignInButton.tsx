@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,19 +8,14 @@ import { Loader2, Send, ChevronDown, ChevronUp, ExternalLink } from "lucide-reac
 import { toast } from "sonner";
 import { authApi } from "@/lib/api/auth.api";
 import { accountApi } from "@/lib/api/account.api";
-import { TelegramProfilePreview } from "@/lib/types/user.types";
+import {
+  TelegramProfilePreview,
+  TelegramWidgetUser,
+} from "@/lib/types/user.types";
 import { extractApiError } from "@/lib/utils/api-error";
 import { persistAuthSession, SessionUserPayload } from "@/lib/utils/session";
 
-export interface TelegramWidgetUser {
-  id: number;
-  first_name?: string;
-  last_name?: string;
-  username?: string;
-  photo_url?: string;
-  auth_date: number;
-  hash: string;
-}
+export type { TelegramWidgetUser };
 
 export interface TelegramExistingAccountPreview {
   id?: string;
@@ -43,6 +38,7 @@ export interface TelegramAuthApiResponse {
 
 interface TelegramSignInButtonProps {
   mode?: "auth" | "link";
+  text?: string;
   onAuthSuccess?: (response: TelegramAuthApiResponse) => void;
   onLinkingChoice?: (payload: {
     telegram_token: string;
@@ -60,19 +56,22 @@ interface TelegramSignInButtonProps {
 
 export default function TelegramSignInButton({
   mode = "auth",
+  text,
   onAuthSuccess,
   onLinkingChoice,
   onLinked,
   onMergeConflict,
   disabled = false,
 }: TelegramSignInButtonProps) {
-  const widgetContainerRef = useRef<HTMLDivElement>(null);
   const rawId = useId();
-  const callbackName = `onTelegramAuth_${rawId.replace(/[^a-zA-Z0-9]/g, "")}`;
 
+  const [botId, setBotId] = useState<string>(
+    (process.env.NEXT_PUBLIC_TELEGRAM_BOT_ID || "").trim()
+  );
   const [botUsername, setBotUsername] = useState<string>(
     (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || "").replace(/^@/, "")
   );
+  const [scriptLoaded, setScriptLoaded] = useState(false);
   const [configLoaded, setConfigLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -83,12 +82,40 @@ export default function TelegramSignInButton({
   const [otpCode, setOtpCode] = useState("");
   const [otpLoading, setOtpLoading] = useState(false);
 
+  const buttonLabel =
+    text || (mode === "link" ? "Connect Telegram" : "Continue with Telegram");
+
+  // Load Telegram widget script (exposes window.Telegram.Login.auth for OAuth-style popup)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.Telegram?.Login?.auth) {
+      setScriptLoaded(true);
+      return;
+    }
+
+    const existing = document.getElementById("telegram-login-widget-sdk");
+    if (existing) {
+      existing.addEventListener("load", () => setScriptLoaded(true));
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.id = "telegram-login-widget-sdk";
+    script.src = "https://telegram.org/js/telegram-widget.js?22";
+    script.async = true;
+    script.onload = () => setScriptLoaded(true);
+    document.head.appendChild(script);
+  }, []);
+
   useEffect(() => {
     let active = true;
     authApi
       .getTelegramConfig()
       .then((res) => {
         if (!active) return;
+        if (res?.bot_id) {
+          setBotId(String(res.bot_id).trim());
+        }
         if (res?.bot_username) {
           setBotUsername(String(res.bot_username).replace(/^@/, ""));
         }
@@ -107,7 +134,11 @@ export default function TelegramSignInButton({
 
   const handleBackendAuthResult = React.useCallback(
     async (res: TelegramAuthApiResponse) => {
-      if (res?.requires_linking_choice && res?.telegram_token && res?.telegram_profile) {
+      if (
+        res?.requires_linking_choice &&
+        res?.telegram_token &&
+        res?.telegram_profile
+      ) {
         if (onLinkingChoice) {
           onLinkingChoice({
             telegram_token: res.telegram_token,
@@ -132,75 +163,87 @@ export default function TelegramSignInButton({
     [onAuthSuccess, onLinkingChoice]
   );
 
-  useEffect(() => {
-    if (!configLoaded || !botUsername || !widgetContainerRef.current || disabled) {
+  const handleTelegramPopupLogin = () => {
+    if (disabled || loading) return;
+
+    if (typeof window !== "undefined" && !navigator.onLine) {
+      toast.error("Offline", {
+        description: "Telegram login requires an active internet connection.",
+      });
       return;
     }
 
-    const win = window as unknown as Record<string, unknown>;
-    win[callbackName] = async (tgUser: TelegramWidgetUser) => {
-      setLoading(true);
-      try {
-        if (mode === "link") {
-          const res = await accountApi.linkTelegram(tgUser);
-          toast.success("Telegram account linked!");
-          onLinked?.(res);
-        } else {
-          const res = await authApi.telegramLogin(tgUser);
-          await handleBackendAuthResult(res);
+    if (!scriptLoaded || !window.Telegram?.Login?.auth) {
+      toast.error(
+        "Telegram Sign-In is still loading. Please try again in a moment."
+      );
+      return;
+    }
+
+    if (!botId) {
+      toast.error("Telegram bot is not configured yet.");
+      setShowManual(true);
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      window.Telegram.Login.auth(
+        { bot_id: botId, request_access: true },
+        async (tgUser) => {
+          if (!tgUser) {
+            setLoading(false);
+            return;
+          }
+
+          try {
+            if (mode === "link") {
+              const res = await accountApi.linkTelegram(tgUser);
+              toast.success("Telegram account linked!");
+              onLinked?.(res);
+            } else {
+              const res = await authApi.telegramLogin(tgUser);
+              await handleBackendAuthResult(res);
+            }
+          } catch (err: unknown) {
+            const apiErr = err as {
+              status?: number;
+              data?: {
+                can_merge?: boolean;
+                error?: string;
+                existing_account?: TelegramExistingAccountPreview;
+              };
+            };
+            if (
+              mode === "link" &&
+              apiErr?.status === 409 &&
+              apiErr?.data?.can_merge &&
+              onMergeConflict
+            ) {
+              onMergeConflict({
+                error:
+                  apiErr.data.error ||
+                  "This Telegram account is already linked.",
+                existing_account: apiErr.data.existing_account || {},
+                retryPayload: tgUser,
+                kind: "widget",
+              });
+            } else {
+              toast.error("Telegram authentication failed", {
+                description: extractApiError(err),
+              });
+            }
+          } finally {
+            setLoading(false);
+          }
         }
-      } catch (err: unknown) {
-        const apiErr = err as {
-          status?: number;
-          data?: {
-            can_merge?: boolean;
-            error?: string;
-            existing_account?: TelegramExistingAccountPreview;
-          };
-        };
-        if (
-          mode === "link" &&
-          apiErr?.status === 409 &&
-          apiErr?.data?.can_merge &&
-          onMergeConflict
-        ) {
-          onMergeConflict({
-            error: apiErr.data.error || "This Telegram account is already linked.",
-            existing_account: apiErr.data.existing_account || {},
-            retryPayload: tgUser,
-            kind: "widget",
-          });
-        } else {
-          toast.error("Telegram authentication failed", {
-            description: extractApiError(err),
-          });
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    const container = widgetContainerRef.current;
-    container.innerHTML = "";
-
-    const script = document.createElement("script");
-    script.src = "https://telegram.org/js/telegram-widget.js?22";
-    script.async = true;
-    script.setAttribute("data-telegram-login", botUsername);
-    script.setAttribute("data-size", "large");
-    script.setAttribute("data-radius", "8");
-    script.setAttribute("data-request-access", "write");
-    script.setAttribute("data-onauth", `${callbackName}(user)`);
-
-    container.appendChild(script);
-
-    return () => {
-      delete win[callbackName];
-      if (container) {
-        container.innerHTML = "";
-      }
-    };
-  }, [configLoaded, botUsername, callbackName, mode, disabled, handleBackendAuthResult, onLinked, onMergeConflict]);
+      );
+    } catch {
+      toast.error("Failed to open Telegram login popup.");
+      setLoading(false);
+    }
+  };
 
   const handleRequestBotOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -266,7 +309,8 @@ export default function TelegramSignInButton({
         onMergeConflict
       ) {
         onMergeConflict({
-          error: apiErr.data.error || "This Telegram account is already linked.",
+          error:
+            apiErr.data.error || "This Telegram account is already linked.",
           existing_account: apiErr.data.existing_account || {},
           retryPayload: {
             telegram_id: parsedId,
@@ -286,22 +330,21 @@ export default function TelegramSignInButton({
 
   return (
     <div className="space-y-2.5 w-full">
-      {/* Official Telegram Login Widget */}
-      {botUsername && (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-border bg-background/80 p-2.5 min-h-[54px]">
-          {loading ? (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground py-1.5">
-              <Loader2 className="w-4 h-4 animate-spin text-sky-500" />
-              Verifying Telegram session...
-            </div>
-          ) : (
-            <div
-              ref={widgetContainerRef}
-              className="flex items-center justify-center min-h-[38px]"
-            />
-          )}
-        </div>
-      )}
+      {/* Custom OAuth-style Telegram Button (matching GoogleSignInButton) */}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={handleTelegramPopupLogin}
+        disabled={loading || !configLoaded || !scriptLoaded || disabled}
+        className="w-full flex items-center justify-center gap-2 h-11 border border-border bg-background hover:bg-accent hover:text-accent-foreground text-sm font-medium transition-all duration-200"
+      >
+        {loading ? (
+          <Loader2 className="w-5 h-5 animate-spin text-[#229ED9]" />
+        ) : (
+          <TelegramIcon />
+        )}
+        {loading ? "Connecting to Telegram..." : buttonLabel}
+      </Button>
 
       {/* Manual Telegram ID + Bot Code Option */}
       <div className="rounded-lg border border-border/70 bg-muted/20">
@@ -311,14 +354,10 @@ export default function TelegramSignInButton({
           className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
         >
           <span className="flex items-center gap-2">
-            <Send className="w-3.5 h-3.5 text-sky-500" />
-            {botUsername
-              ? mode === "link"
-                ? "Or link manually with Telegram ID & Bot Code"
-                : "Or sign in manually with Telegram ID & Bot Code"
-              : mode === "link"
-              ? "Link with Telegram ID & Bot Code"
-              : "Continue with Telegram ID & Bot Code"}
+            <Send className="w-3.5 h-3.5 text-[#229ED9]" />
+            {mode === "link"
+              ? "Or link manually with Telegram ID & Bot Code"
+              : "Or sign in manually with Telegram ID & Bot Code"}
           </span>
           {showManual ? (
             <ChevronUp className="w-3.5 h-3.5" />
@@ -341,10 +380,10 @@ export default function TelegramSignInButton({
                   >
                     @{botUsername} <ExternalLink className="w-2.5 h-2.5" />
                   </a>{" "}
-                  on Telegram first, then enter your numeric Telegram ID (e.g. from @userinfobot) to receive a 6-digit code.
+                  on Telegram first (send <code>/id</code> to get your ID), then enter your numeric Telegram ID to receive a 6-digit code.
                 </>
               ) : (
-                "Start the app's Telegram bot first, then enter your numeric Telegram ID to receive a 6-digit verification code."
+                "Start the app's Telegram bot first (send /id to get your ID), then enter your numeric Telegram ID to receive a 6-digit verification code."
               )}
             </p>
 
@@ -425,3 +464,19 @@ export default function TelegramSignInButton({
     </div>
   );
 }
+
+const TelegramIcon = () => (
+  <svg
+    className="w-5 h-5 min-w-[20px]"
+    viewBox="0 0 24 24"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="11" fill="#229ED9" />
+    <path
+      d="M17.36 7.42L15.16 17.78C14.99 18.51 14.56 18.69 13.94 18.35L10.57 15.87L8.94 17.44C8.76 17.62 8.61 17.77 8.27 17.77L8.51 14.34L14.75 8.71C15.02 8.47 14.69 8.33 14.33 8.57L6.62 13.42L3.3 12.39C2.58 12.16 2.56 11.67 3.45 11.32L16.43 6.32C17.03 6.1 17.55 6.46 17.36 7.42Z"
+      fill="white"
+    />
+  </svg>
+);

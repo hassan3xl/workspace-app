@@ -50,14 +50,16 @@ CORS_ALLOW_HEADERS = [
 ]
 
 db_url = (
-    os.environ.get("LOCAL_DB")
+    os.environ.get("PRODUCTION_DB")
 )
 
 ssl_require = False
 if db_url and "neon.tech" in db_url:
     ssl_require = True
 
-TESTING = 'pytest' in sys.modules or 'test' in sys.argv
+# TESTING = 'pytest' in sys.modules or 'test' in sys.argv
+TESTING = False
+
 
 if TESTING:
     DATABASES = {
@@ -69,7 +71,7 @@ if TESTING:
 else:
     DATABASES = {
         "default": dj_database_url.config(
-            default=db_url or "sqlite:///" + str(BASE_DIR / "db.sqlite3"),
+            default=db_url,
             conn_max_age=600,
             ssl_require=ssl_require,
         )

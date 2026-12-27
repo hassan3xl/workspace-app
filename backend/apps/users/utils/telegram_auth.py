@@ -45,6 +45,15 @@ def get_telegram_bot_token() -> str:
     return (getattr(settings, "TELEGRAM_BOT_TOKEN", None) or "").strip()
 
 
+def get_telegram_bot_id() -> str:
+    token = get_telegram_bot_token()
+    if ":" in token:
+        bot_id = token.split(":", 1)[0].strip()
+        if bot_id.isdigit():
+            return bot_id
+    return ""
+
+
 def get_telegram_bot_username() -> str:
     configured = (getattr(settings, "TELEGRAM_BOT_USERNAME", None) or "").strip().lstrip("@")
     if configured:
